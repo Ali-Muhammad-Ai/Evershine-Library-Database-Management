@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Library Admin Panel</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #2c3e50;
+            margin: 0;
+            color: white;
+        }
+
+        .login-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        .dashboard {
+            display: none;
+            padding: 20px;
+        }
+
+        input,
+        button,
+        textarea,
+        select {
+            padding: 10px;
+            margin: 5px;
+            border-radius: 4px;
+            border: none;
+            color: #333;
+        }
+
+        input,
+        select {
+            width: 300px;
+            box-sizing: border-box;
+        }
+
+        #uPrepayMonths {
+            width: 100px;
+            margin-right: 10px;
+        }
+
+        button {
+            cursor: pointer;
+            background: #e67e22;
+            color: white;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #d35400;
+        }
+
+        /* Tabs */
+        .tabs {
+            margin-bottom: 20px;
+            border-bottom: 1px solid #555;
+            padding-bottom: 10px;
+        }
+
+        .tab-btn {
+            background: #34495e;
+            margin-right: 5px;
+        }
+
+        .tab-btn.active {
+            background: #e67e22;
+        }
+
+        .tab-content {
+            display: none;
+            background: #34495e;
+            padding: 0px 20px;
+            border-radius: 5px;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* BOOK MANAGEMENT STYLES */
+        .book-management-container {
+            display: flex;
+            gap: 40px;
+            flex-wrap: wrap;
+            align-items: flex-start;
+        }
+
+        .book-form {
+            flex: 1;
+            min-width: 320px;
+        }
+
+        .book-preview-pane {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Card Preview Styles */
+        .book-card {
+            background: white;
+            color: #333;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+            width: 280px;
+            transition: transform 0.3s ease;
+        }
+
+        .card-img {
+            width: 100%;
+            height: 250px;
+            background: #ecf0f1;
+            object-fit: cover;
+            display: block;
+        }
+
+        .card-content {
+            padding: 15px;
+        }
+
+        .card-tag {
+            background: #e67e22;
+            color: white;
+            font-size: 0.7rem;
+            padding: 3px 10px;
+            border-radius: 10px;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .card-title {
+            margin: 10px 0 5px 0;
+            font-size: 1.25rem;
+            color: #2c3e50;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+
+        .card-author {
+            color: #7f8c8d;
+            font-size: 0.95rem;
+            margin-bottom: 10px;
+        }
+
+        .card-desc {
+            font-size: 0.85rem;
+            line-height: 1.4;
+            color: #34495e;
+            height: 60px;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+        }
+
+        /* Tables & Lists */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            background: #2c3e50;
+        }
+
+        th, td {
+            border: 1px solid #555;
+            padding: 10px;
+            text-align: left;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        li {
+            background: #2c3e50;
+            margin: 5px 0;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .fine-alert { color: #e74c3c; font-weight: bold; }
+        .rank-silver { color: #bdc3c7; }
+        .rank-gold { color: #f1c40f; }
+        .rank-platinum { color: #9b59b6; }
+    </style>
+</head>
+
+<body>
+
+    <div id="loginSection" class="login-screen">
+        <h2>🛡️ Admin Login</h2>
+        <input type="text" id="adminUser" placeholder="Username">
+        <input type="password" id="adminPass" placeholder="Password">
+        <button onclick="adminLogin()">Login</button>
+        <p id="loginError" style="color: #e74c3c; margin-top: 10px;"></p>
+    </div>
+
+    <div id="dashboardSection" class="dashboard">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h1>Admin Dashboard</h1>
+            <button onclick="logout()" style="background:#c0392b;">Logout</button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="books" onclick="showTab('books')">📚 Manage Books</button>
+            <button class="tab-btn" data-tab="users" onclick="showTab('users')">👤 Users</button>
+            <button class="tab-btn" data-tab="overdue_fees" onclick="showTab('overdue_fees')">💰 Overdue Fees</button>
+            <button class="tab-btn" data-tab="history" onclick="showTab('history')">📜 Take Home History</button>
+            <button class="tab-btn" data-tab="read_here_sessions" onclick="showTab('read_here_sessions')">📖 Read Here Sessions</button>
+            <button class="tab-btn" data-tab="settings" onclick="showTab('settings')">⚙️ Settings & Prices</button>
+        </div>
+
+        <div id="books" class="tab-content active">
+            <div class="book-management-container">
+                <div class="book-form">
+                    <h3>Add New Book</h3>
+                    <input id="bTitle" placeholder="Title" oninput="updatePreview()"><br>
+                    <input id="bAuthor" placeholder="Author" oninput="updatePreview()"><br>
+
+                    <select id="bCat" onchange="updatePreview()">
+                        <option value="" disabled selected>Select Category</option>
+                        <option value="Fiction">Fiction</option>
+                        <option value="Non-Fiction">Non-Fiction</option>
+                        <option value="Science">Science</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Biography">Biography</option>
+                        <option value="History">History</option>
+                        <option value="Poetry">Poetry</option>
+                        <option value="Fantasy">Fantasy</option>
+                        <option value="Thriller">Thriller</option>
+                        <option value="Classic">Classic</option>
+                        <option value="Childrens">Children's</option>
+                    </select><br>
+
+                    <input id="bImg" placeholder="Image URL (Leave empty for Default)" oninput="updatePreview()"><br>
+                    
+                    <label style="font-size: 0.8em; margin-left: 5px;">Or Choose Default Cover:</label><br>
+                    <select id="defaultCover" onchange="updatePreview()">
+                        <option value="https://images.unsplash.com/photo-1543004407-695bdc07a93a?q=80&w=1000&auto=format&fit=crop">Classic Library (Brown)</option>
+                        <option value="https://images.unsplash.com/photo-1516979187457-637abb4f9353?q=80&w=1000&auto=format&fit=crop">Minimalist (Blue)</option>
+                        <option value="https://images.unsplash.com/photo-1532012197267-da84d127e765?q=80&w=1000&auto=format&fit=crop">Open Book (Artistic)</option>
+                        <option value="https://images.unsplash.com/photo-1476275466078-4007374efbbe?q=80&w=1000&auto=format&fit=crop">Fantasy (Abstract)</option>
+                    </select><br>
+
+                    <textarea id="bDesc" placeholder="Description" rows="3" style="width:300px;" oninput="updatePreview()"></textarea><br>
+                    <button onclick="addBook()">Add Book</button>
+                </div>
+
+                <div class="book-preview-pane">
+                    <div class="book-card" id="bookPreview">
+                        <img id="prevImg" src="https://images.unsplash.com/photo-1543004407-695bdc07a93a?q=80&w=1000&auto=format&fit=crop" class="card-img">
+                        <div class="card-content">
+                            <span class="card-tag" id="prevCat">Category</span>
+                            <div class="card-title" id="prevTitle">Book Title</div>
+                            <div class="card-author" id="prevAuthor">Author Name</div>
+                            <div class="card-desc" id="prevDesc">The description of the book will appear here as you type...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <hr>
+            <h3>Library Catalog</h3>
+            <ul id="adminBookList">Loading...</ul>
+        </div>
+
+        <div id="users" class="tab-content">
+            <h3>Register New User</h3>
+            <input id="uName" placeholder="Full Name">
+            <input id="uPhone" type="tel" placeholder="Phone Number (e.g., 03xxxxxxxxx)">
+            <select id="uRank" style="margin-bottom: 10px;">
+                <option value="Silver">Silver</option>
+                <option value="Gold">Gold</option>
+                <option value="Platinum">Platinum</option>
+            </select>
+            <div style="display:flex; align-items:center; margin: 5px 0;">
+                <input type="number" id="uPrepayMonths" value="1" min="1" max="12" style="width: 100px;">
+                <span style="color:white; margin-left: -5px;">months prepaid</span>
+            </div>
+
+            <button onclick="generateAndAddUser()">Generate PIN & Create User</button>
+            <hr>
+            <h3>Registered Members</h3>
+            <ul id="userList">Loading...</ul>
+        </div>
+
+        <div id="overdue_fees" class="tab-content">
+            <h3>Members with Overdue Monthly Fees</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>User Name</th>
+                        <th>Rank</th>
+                        <th>Next Fee Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="overdueTable"></tbody>
+            </table>
+        </div>
+
+        <div id="history" class="tab-content">
+            <h3>Active Issues & History</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Book</th>
+                        <th>User</th>
+                        <th>Status</th>
+                        <th>Due Date/Time</th>
+                        <th>Fine</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="historyTable"></tbody>
+            </table>
+        </div>
+
+        <div id="read_here_sessions" class="tab-content">
+            <h3>Active Read Here Sessions</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Book</th>
+                        <th>User</th>
+                        <th>Status</th>
+                        <th>Start Time</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="readHereTable"></tbody>
+            </table>
+        </div>
+
+        <div id="settings" class="tab-content">
+            <h3>Library Operation Settings</h3>
+            <div style="margin-bottom: 20px;">
+                <h4>Fine & Device Management</h4>
+                Fine Amount: <input type="number" id="fineAmountInput" value="50" style="width: 60px;"> / day
+                <button onclick="saveSettings()">Update Fine</button>
+                <br>
+                <button onclick="addApprovedDevice()" style="margin-top: 10px;">Add This Device for "Read Here"</button>
+                <p id="deviceIdDisplay" style="color: lightgray; font-size: 0.8em;">Your Device ID: Loading...</p>
+            </div>
+            <hr>
+            <h3>Membership Fee Configuration</h3>
+            <div id="feeSettingsForm">
+                <label for="silverFee">Silver Monthly Fee:</label>
+                <input type="number" id="silverFee" placeholder="20" style="width: 100px;"><br>
+                <label for="goldFee">Gold Monthly Fee:</label>
+                <input type="number" id="goldFee" placeholder="50" style="width: 100px;"><br>
+                <label for="platinumFee">Platinum Monthly Fee:</label>
+                <input type="number" id="platinumFee" placeholder="80" style="width: 100px;"><br>
+                <button onclick="saveMembershipFees()">Save Fees</button>
+                <p id="feeMsg" style="color:#2ecc71;"></p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBarDI0t2l0ObznEGkrew3p5X9PwALxC3I",
+            authDomain: "evershine-signup-login.firebaseapp.com",
+            databaseURL: "https://evershine-signup-login-default-rtdb.firebaseio.com",
+            projectId: "evershine-signup-login",
+            storageBucket: "evershine-signup-login.firebasestorage.app",
+            messagingSenderId: "135997414573",
+            appId: "1:135997414573:web:827f38999351fd85dc7a24",
+            measurementId: "G-5EW2TN6KFF"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function getDeviceId() {
+            const vendor = navigator.vendor || "";
+            const userAgent = navigator.userAgent;
+            const screenRes = `${screen.width}x${screen.height}`;
+            return btoa(vendor + userAgent + screenRes).substring(0, 10);
+        }
+
+        let finePerDay = 50;
+        let membershipFees = { Silver: 20, Gold: 50, Platinum: 80 };
+        let allUsersData = {};
+        let existingPins = [];
+        let currentDeviceId = getDeviceId();
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('deviceIdDisplay').innerText = `Your Device ID: ${currentDeviceId}`;
+        });
+
+        function adminLogin() {
+            const u = document.getElementById('adminUser').value.trim();
+            const p = document.getElementById('adminPass').value.trim();
+            const valid = (u === "Azghar" || u === "Ali Muhammad" || u === "Haris") && p === "Library.123";
+            if (valid) {
+                document.getElementById('loginSection').style.display = 'none';
+                document.getElementById('dashboardSection').style.display = 'block';
+                loadAllData();
+            } else {
+                document.getElementById('loginError').innerText = "❌ Invalid Credentials";
+            }
+        }
+
+        function logout() { location.reload(); }
+
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(d => d.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabName).classList.add('active');
+            document.querySelector(`.tab-btn[data-tab="${tabName}"]`).classList.add('active');
+
+            if (tabName === 'history') loadHistory('issued');
+            if (tabName === 'read_here_sessions') loadHistory('read_here');
+            if (tabName === 'settings') loadSettings();
+            if (tabName === 'overdue_fees') checkOverdueFees();
+            if (tabName === 'users') loadUsersWithBookCount();
+        }
+
+        // --- LIVE PREVIEW LOGIC ---
+        function updatePreview() {
+            const title = document.getElementById('bTitle').value;
+            const author = document.getElementById('bAuthor').value;
+            const cat = document.getElementById('bCat').value;
+            const imgUrl = document.getElementById('bImg').value;
+            const defaultCover = document.getElementById('defaultCover').value;
+            const desc = document.getElementById('bDesc').value;
+
+            document.getElementById('prevTitle').innerText = title || "Book Title";
+            document.getElementById('prevAuthor').innerText = author ? "by " + author : "Author Name";
+            document.getElementById('prevCat').innerText = cat || "Category";
+            document.getElementById('prevDesc').innerText = desc || "The description of the book will appear here as you type...";
+            
+            // Priority: User Image URL > Default Cover Select
+            document.getElementById('prevImg').src = imgUrl || defaultCover;
+        }
+
+        function addBook() {
+            const title = document.getElementById('bTitle').value.trim();
+            const category = document.getElementById('bCat').value;
+            if (!title || !category) return alert("Title and Category are required!");
+
+            const imgUrl = document.getElementById('bImg').value.trim() || document.getElementById('defaultCover').value;
+
+            const newKey = db.ref().child('books').push().key;
+            db.ref('books/' + newKey).set({
+                id: newKey,
+                title: title,
+                author: document.getElementById('bAuthor').value.trim(),
+                categories: category,
+                image_url: imgUrl,
+                description: document.getElementById('bDesc').value.trim(),
+                status: 'available'
+            });
+
+            alert("Book Added Successfully!");
+            // Reset fields
+            document.getElementById('bTitle').value = "";
+            document.getElementById('bAuthor').value = "";
+            document.getElementById('bCat').value = "";
+            document.getElementById('bImg').value = "";
+            document.getElementById('bDesc').value = "";
+            updatePreview(); // Reset preview
+        }
+
+        // --- DATA LOADING ---
+        function loadAllData() {
+            db.ref('settings/fine').on('value', s => {
+                if (s.val()) finePerDay = Number(s.val());
+                document.getElementById('fineAmountInput').value = finePerDay;
+            });
+
+            db.ref('settings/membership_fees').on('value', s => {
+                if (s.exists()) membershipFees = s.val();
+            });
+
+            db.ref('books').on('value', snapshot => {
+                const list = document.getElementById('adminBookList');
+                list.innerHTML = '';
+                snapshot.forEach(child => {
+                    const b = child.val();
+                    list.innerHTML += `<li>
+                        <span><strong>${b.title}</strong> (${b.status})</span>
+                        <button onclick="deleteBook('${child.key}')" style="background:#c0392b; padding:5px;">Delete</button>
+                    </li>`;
+                });
+            });
+            loadUsersWithBookCount();
+        }
+
+        function loadUsersWithBookCount() {
+            const list = document.getElementById('userList');
+            list.innerHTML = '<li>Loading user data...</li>';
+            allUsersData = {};
+            existingPins = [];
+
+            db.ref('users').once('value', userSnapshot => {
+                const users = [];
+                userSnapshot.forEach(c => {
+                    const u = c.val();
+                    const userKey = c.key;
+                    allUsersData[userKey] = { ...u, key: userKey };
+                    existingPins.push(u.pin);
+                    users.push({ key: userKey, data: u });
+                });
+
+                db.ref('history').orderByChild('status').equalTo('issued').once('value', historySnapshot => {
+                    const issuedBookCounts = {};
+                    historySnapshot.forEach(hChild => {
+                        const userName = hChild.val().user_name;
+                        issuedBookCounts[userName] = (issuedBookCounts[userName] || 0) + 1;
+                    });
+
+                    list.innerHTML = '';
+                    users.forEach(userItem => {
+                        const u = userItem.data;
+                        const issuedCount = issuedBookCounts[u.name] || 0;
+                        list.innerHTML += `<li>
+                            <span class="rank-${(u.membership_rank || 'Silver').toLowerCase()}">
+                                ${u.name} | Phone: <strong>${u.phone || 'N/A'}</strong> | PIN: <strong style="color:#f1c40f">${u.pin}</strong> | Books: <strong>${issuedCount}</strong>
+                            </span>
+                            <span>
+                                <button onclick="recordPaymentPrompt('${userItem.key}', '${u.name}')" style="background:#2ecc71; padding:5px;">Rec. Payment</button>
+                                <button onclick="deleteUser('${userItem.key}')" style="background:#c0392b; padding:5px;">Remove</button>
+                            </span>
+                        </li>`;
+                    });
+                });
+            });
+        }
+
+        // --- REMAINING UTILITIES ---
+        function getNextPaymentDate(prepaidMonths, lastDueDate = null) {
+            let date = new Date();
+            if (lastDueDate) {
+                const last = new Date(lastDueDate);
+                if (last < date) date = last;
+            }
+            date.setMonth(date.getMonth() + prepaidMonths);
+            return date.toISOString();
+        }
+
+        function formatDate(isoDate) {
+            if (!isoDate) return 'N/A';
+            return new Date(isoDate).toLocaleDateString();
+        }
+
+        function deleteBook(key) { if (confirm("Delete this book?")) db.ref('books/' + key).remove(); }
+        function deleteUser(key) { if (confirm("Remove user?")) db.ref('users/' + key).remove(); }
+
+        function generateAndAddUser() {
+            const name = document.getElementById('uName').value.trim();
+            const phone = document.getElementById('uPhone').value.trim();
+            const rank = document.getElementById('uRank').value;
+            const prepaidMonths = parseInt(document.getElementById('uPrepayMonths').value);
+
+            if (!name) return alert("Name is required.");
+            let newPin = Math.floor(100000 + Math.random() * 900000).toString();
+            const nextFeeDate = getNextPaymentDate(prepaidMonths);
+
+            db.ref('users').push().set({
+                name: name, phone: phone, pin: newPin,
+                active_book_id: null, membership_rank: rank, next_fee_date: nextFeeDate,
+            }).then(() => {
+                alert(`User Created! PIN: ${newPin}`);
+                loadUsersWithBookCount();
+            });
+        }
+
+        function loadHistory(type) {
+            const tableBody = type === 'issued' ? document.getElementById('historyTable') : document.getElementById('readHereTable');
+            tableBody.innerHTML = `<tr><td colspan="6">Loading...</td></tr>`;
+
+            db.ref('history').orderByChild('status').equalTo(type).on('value', snapshot => {
+                tableBody.innerHTML = '';
+                snapshot.forEach(child => {
+                    const h = child.val();
+                    const key = child.key;
+                    if(type === 'issued') {
+                        tableBody.innerHTML += `<tr>
+                            <td>${h.book_title}</td><td>${h.user_name}</td><td>${h.status}</td><td>${formatDate(h.due_date)}</td>
+                            <td>-</td><td><button onclick="returnBook('${key}','${h.book_id}','${h.user_name}')">Return</button></td>
+                        </tr>`;
+                    } else {
+                        tableBody.innerHTML += `<tr>
+                            <td>${h.book_title}</td><td>${h.user_name}</td><td>${h.status}</td><td>${h.issue_date}</td>
+                            <td><button onclick="clearReadSession('${key}')">End</button></td>
+                        </tr>`;
+                    }
+                });
+            });
+        }
+
+        function returnBook(historyKey, bookId, userName) {
+            const updates = {};
+            updates['/history/' + historyKey + '/status'] = 'returned';
+            updates['/books/' + bookId + '/status'] = 'available';
+            db.ref().update(updates).then(() => { alert("Returned"); loadUsersWithBookCount(); });
+        }
+
+        function saveSettings() {
+            db.ref('settings/fine').set(document.getElementById('fineAmountInput').value);
+            alert("Saved");
+        }
+
+        function saveMembershipFees() {
+            const fees = {
+                Silver: Number(document.getElementById('silverFee').value),
+                Gold: Number(document.getElementById('goldFee').value),
+                Platinum: Number(document.getElementById('platinumFee').value)
+            };
+            db.ref('settings/membership_fees').set(fees).then(() => alert("Fees Updated"));
+        }
+
+        function checkOverdueFees() {
+            const tableBody = document.getElementById('overdueTable');
+            tableBody.innerHTML = '';
+            const now = new Date();
+            for (const key in allUsersData) {
+                const u = allUsersData[key];
+                if (new Date(u.next_fee_date) <= now) {
+                    tableBody.innerHTML += `<tr><td>${u.name}</td><td>${u.membership_rank}</td><td class="fine-alert">${formatDate(u.next_fee_date)}</td><td><button onclick="recordPaymentPrompt('${key}','${u.name}')">Pay</button></td></tr>`;
+                }
+            }
+        }
+
+        function recordPaymentPrompt(userKey, userName) {
+            const months = prompt("Months paid?", "1");
+            if (months) {
+                const nextDate = getNextPaymentDate(parseInt(months), allUsersData[userKey].next_fee_date);
+                db.ref('users/' + userKey).update({ next_fee_date: nextDate }).then(() => { alert("Paid"); loadUsersWithBookCount(); checkOverdueFees(); });
+            }
+        }
+        
+        function addApprovedDevice() {
+            db.ref('devices/approved/' + currentDeviceId).set(true).then(() => alert("Device Approved"));
+        }
+    </script>
+</body>
+</html>
